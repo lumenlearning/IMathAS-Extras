@@ -5,7 +5,19 @@ Supplemental code related to IMathAS
 This is used by the "Convert to Word" print version option in IMathAS.
 
 Note: 
-* pandoc needs to be installed on the server. Ideally the most recent version. Check the code to update the path if needed.
+* pandoc needs to be installed on the server at `/usr/bin/pandoc`, as an upstream
+  release build, version 3.5 or later (`docker/Dockerfile-pandoc` installs a pinned
+  release). `html2docx.php` runs pandoc with `--sandbox`, so pandoc reads no files
+  and fetches no URLs other than its input. Debian's pandoc package does not work
+  in sandbox mode, and releases before 3.5 also drop `data:` URI images.
+* Because of the sandbox, images must be embedded in the HTML as `data:` URIs.
+  `html2docx.php` embeds its generated graphs that way, and `remoteimages.php`
+  fetches and embeds `https` images whose host is listed in the
+  `IMAGE_HOST_ALLOWLIST` environment variable (comma-separated hostnames, exact
+  match, default port, no redirects). In AWS it comes from the
+  `/lumen-services/{region}/{env}/pandoc/IMAGE_HOST_ALLOWLIST` parameter
+  (`deploy/terraform/pandoc/parameter_store.tf`). Other images are replaced by
+  their alt text.
 * the imgs subdirectory needs to be writable by the web server.
 * the ../datatmp/ directory needs to be writable by the web server.
 * you do not need uniconvertor. That was an experiment that didn't work.
