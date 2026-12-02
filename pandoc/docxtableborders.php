@@ -25,9 +25,10 @@ const TABLE_BORDERS_XML = '<w:tblBorders>'
 /**
  * Adds cell borders to the marked tables in a .docx file, and removes their bookmarks.
  *
- * Each marked table follows a bookmark whose name starts with TABLE_BORDERS_ID_PREFIX.
- * The borders go into the table's own properties, before tblLook as the Word schema
- * requires. Leaves the file unchanged if it cannot be read (or ZipArchive is missing).
+ * Each marked table follows a bookmark whose name is TABLE_BORDERS_ID_PREFIX plus a
+ * number, optionally preceded by "_" (pandoc 3.14 writes table bookmarks as hidden
+ * bookmarks, whose names start with an underscore). The borders go into the table's
+ * own properties, before tblLook as the Word schema requires. Leaves the file unchanged if it cannot be read (or ZipArchive is missing).
  *
  * @param string $docxFile Path of the .docx file to update in place.
  */
@@ -43,7 +44,7 @@ function addDocxTableBorders($docxFile) {
 	if ($xml !== false && strpos($xml, TABLE_BORDERS_ID_PREFIX) !== false) {
 		$bookmarkIds = array();
 		$updated = preg_replace_callback(
-			'#<w:bookmarkStart\b[^>]*\bw:name="' . TABLE_BORDERS_ID_PREFIX . '\d+"[^>]*/>(\s*<w:tbl>\s*<w:tblPr>)(.*?)(<w:tblLook\b|</w:tblPr>)#s',
+			'#<w:bookmarkStart\b[^>]*\bw:name="_?' . TABLE_BORDERS_ID_PREFIX . '\d+"[^>]*/>(\s*<w:tbl>\s*<w:tblPr>)(.*?)(<w:tblLook\b|</w:tblPr>)#s',
 			function ($match) use (&$bookmarkIds) {
 				if (preg_match('#\bw:id="(\d+)"#', $match[0], $id)) {
 					$bookmarkIds[] = $id[1];
