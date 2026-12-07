@@ -9,6 +9,10 @@ if (empty($_POST['html'])) {
 
 //utility
 
+// pandoc runs with --sandbox and cannot read image files, so graphs are embedded as data URIs.
+function pngdatauri($path) {
+	return 'data:image/png;base64,'.base64_encode(file_get_contents($path));
+}
 
 function filtergraph($str) {
 	if (strpos($str,'embed')!==FALSE) {
@@ -36,7 +40,7 @@ function svgfiltersscrcallback($arr) {
 	$imgcnt++;
 	$AS->outputimage('./imgs/'.$imgname.'.png');
 	
-	return ('<img src="imgs/'.$imgname.'.png" style="'.$sty.'" alt="'.$alt.'"/>');
+	return ('<img src="'.pngdatauri('./imgs/'.$imgname.'.png').'" style="'.$sty.'" alt="'.$alt.'"/>');
 }
 function svgfilterscriptcallback($arr) {
 	global $imgcnt,$shortname, $AS;
@@ -68,7 +72,7 @@ function svgfilterscriptcallback($arr) {
 	$imgcnt++;
 	$AS->outputimage('./imgs/'.$imgname.'.png');
 	
-	return ('<img src="imgs/'.$imgname.'.png" style="'.$sty.'" alt="'.$alt.'"/>');
+	return ('<img src="'.pngdatauri('./imgs/'.$imgname.'.png').'" style="'.$sty.'" alt="'.$alt.'"/>');
 }
 
 
@@ -110,13 +114,17 @@ if (isset($_POST['convertsvg'])) {
 	$html = filtergraph($html);
 }
 
+// pandoc runs with --sandbox and cannot fetch images; embed the ones from allowlisted hosts.
+require_once("remoteimages.php");
+$html = inlineRemoteImages($html);
+
 file_put_contents($filename.'.html', $html);
 
 if (isset($_POST['convertsvg'])) {
-	exec('/usr/bin/pandoc '.$filename.'.html -f html+tex_math_double_backslash -o '.$filename.'.tex');
-	exec('/usr/bin/pandoc '.$filename.'.tex --filter=pagebreak.php -o '.$filename.'.docx');
+	exec('/usr/bin/pandoc --sandbox '.$filename.'.html -f html+tex_math_double_backslash -o '.$filename.'.tex');
+	exec('/usr/bin/pandoc --sandbox '.$filename.'.tex --filter=pagebreak.php -o '.$filename.'.docx');
 } else {
-	exec('/usr/bin/pandoc '.$filename.'.html -f html+tex_math_double_backslash --filter=pagebreak.php --filter=tableborders.php -o '.$filename.'.docx');
+	exec('/usr/bin/pandoc --sandbox '.$filename.'.html -f html+tex_math_double_backslash --filter=pagebreak.php --filter=tableborders.php -o '.$filename.'.docx');
 	// Pandoc ignores HTML table borders; add them to the tables marked by tableborders.php.
 	require_once("docxtableborders.php");
 	addDocxTableBorders($filename.'.docx');
