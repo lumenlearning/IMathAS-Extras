@@ -68,7 +68,34 @@ function svgfilterscriptcallback($arr) {
 	$imgcnt++;
 	$AS->outputimage('./imgs/'.$imgname.'.png');
 	
-	return ('<img src="imgs/'.$imgname.'.png" style="'.$sty.'" alt="'.$alt.'"/>');
+	// A graph too wide for its table column is still drawn at full size, so its labels stay
+	// readable, and shown smaller: pandoc sizes the image from these attributes.
+	$imgsize = '';
+	$scale = docxgraphscale(substr($arr[0], 0, strpos($arr[0], 'script=')).$arr[3]);
+	if ($scale !== null) {
+		$drawnsize = isset($_POST['doubleimgs']) ? 2 : 1;
+		$imgsize = ' width="'.(int)round($drawnsize*$w*$scale).'" height="'.(int)round($drawnsize*$h*$scale).'"';
+	}
+
+	return ('<img src="imgs/'.$imgname.'.png" style="'.$sty.'" alt="'.$alt.'"'.$imgsize.'/>');
+}
+/**
+ * Returns how much smaller to show a graph in the Word file, or null to show it at the size it is drawn.
+ *
+ * OHM gives a graph that is too wide for its table column a data-docx-scale attribute (more
+ * than 0, at most 1). The attribute name must not contain "width", "height", "style" or "alt":
+ * svgfilterscriptcallback() looks for those anywhere in the embed tag.
+ *
+ * @param string $attributes The graph's embed tag without its script, which could contain any text.
+ *
+ * @return float|null The scale, or null when the attribute is missing or out of range.
+ */
+function docxgraphscale($attributes) {
+	if (!preg_match('/\sdata-docx-scale\s*=\s*["\']?([0-9]*\.?[0-9]+)/', $attributes, $m)) {
+		return null;
+	}
+	$scale = (float)$m[1];
+	return ($scale > 0 && $scale <= 1) ? $scale : null;
 }
 
 
@@ -117,9 +144,10 @@ if (isset($_POST['convertsvg'])) {
 	exec('/usr/bin/pandoc '.$filename.'.tex --filter=pagebreak.php -o '.$filename.'.docx');
 } else {
 	exec('/usr/bin/pandoc '.$filename.'.html -f html+tex_math_double_backslash --filter=pagebreak.php --filter=tableborders.php -o '.$filename.'.docx');
-	// Pandoc ignores HTML table borders; add them to the tables marked by tableborders.php.
+	// Pandoc ignores HTML table borders and gives every table the same width; add borders to,
+	// and widen, the tables marked by tableborders.php.
 	require_once("docxtableborders.php");
-	addDocxTableBorders($filename.'.docx');
+	updateMarkedDocxTables($filename.'.docx');
 }
 	
 header("Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document");
