@@ -3,10 +3,21 @@ FROM php:8.2-apache@sha256:1dcd13aa67697127a140a7d303ab955c923098c39d525ecd728f2
 RUN apt-get update \
 	&& apt-get upgrade -y \
 	&& apt-get install -y --no-install-recommends --no-install-suggests \
-		pandoc \
 		jq \
 		awscli \
 	&& apt-get clean
+
+# Upstream pandoc release, not the Debian package: html2docx.php runs pandoc with
+# --sandbox, which needs pandoc's data files embedded in the binary (Debian's
+# build reads them from disk, which the sandbox blocks) and pandoc >= 3.5 (older
+# releases also block data: URI images in sandbox mode).
+ARG PANDOC_VERSION=3.14
+ARG PANDOC_DEB_SHA256=dedb81f20345b76d7168ba551d90abceb707977fece789a79874094fe3833915
+RUN curl -fsSL -o /tmp/pandoc.deb \
+		https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb \
+	&& echo "${PANDOC_DEB_SHA256}  /tmp/pandoc.deb" | sha256sum -c - \
+	&& dpkg -i /tmp/pandoc.deb \
+	&& rm /tmp/pandoc.deb
 
 COPY --chown=www-data:www-data pandoc/* /var/www/html/
 
@@ -24,3 +35,11 @@ RUN apt-get install -y libfreetype6-dev libjpeg62-turbo-dev libpng-dev libzip-de
 
 # enable php production defaults
 RUN cp $PHP_INI_DIR/php.ini-production $PHP_INI_DIR/php.ini
+
+# Export the Parameter Store values under PARAMETER_STORE_PREFIX_LIST (set by
+# deploy/ecs_deploy.sh) as environment variables, then start Apache.
+COPY docker/livepoll-entrypoint.sh /usr/bin/docker-entrypoint.sh
+
+ENTRYPOINT [ "/usr/bin/docker-entrypoint.sh" ]
+
+CMD [ "apache2-foreground" ]

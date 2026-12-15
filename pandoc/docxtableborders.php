@@ -57,7 +57,9 @@ function docxTableMarkId($classes, $number) {
 /**
  * Changes the marked tables in a .docx file, and removes their bookmarks.
  *
- * Each marked table follows a bookmark named by docxTableMarkId(). Borders go into the
+ * Each marked table follows a bookmark named by docxTableMarkId(), optionally preceded by
+ * "_" (pandoc 3.14 writes table bookmarks as hidden bookmarks, whose names start with an
+ * underscore). Borders go into the
  * table's own properties, where the Word schema puts them (before shd, tblLayout,
  * tblCellMar and tblLook). A full-width table's grid columns are scaled to add up to
  * TABLE_FULL_WIDTH_TWIPS, keeping their proportions. Leaves the file unchanged if it cannot
@@ -74,10 +76,10 @@ function updateMarkedDocxTables($docxFile) {
 		return;
 	}
 	$xml = $zip->getFromName('word/document.xml');
-	if ($xml !== false && strpos($xml, 'w:name="table') !== false) {
+	if ($xml !== false && preg_match('#w:name="_?table#', $xml)) {
 		$bookmarkIds = array();
 		$updated = preg_replace_callback(
-			'#<w:bookmarkStart\b[^>]*\bw:name="table(Borders)?(FullWidth)?\d+"[^>]*/>(\s*<w:tbl>\s*<w:tblPr>)(.*?</w:tblPr>)(\s*<w:tblGrid>.*?</w:tblGrid>)?#s',
+			'#<w:bookmarkStart\b[^>]*\bw:name="_?table(Borders)?(FullWidth)?\d+"[^>]*/>(\s*<w:tbl>\s*<w:tblPr>)(.*?</w:tblPr>)(\s*<w:tblGrid>.*?</w:tblGrid>)?#s',
 			function ($match) use (&$bookmarkIds) {
 				$borders = $match[1] !== '';
 				$fullWidth = $match[2] !== '';
