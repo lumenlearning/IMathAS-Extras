@@ -10,8 +10,16 @@ Note:
 * the ../datatmp/ directory needs to be writable by the web server.
 * you do not need uniconvertor. That was an experiment that didn't work.
 * PHP needs the zip extension: tables with the `table-borders` class get cell
-  borders, which `docxtableborders.php` adds to the .docx after pandoc writes it.
-  Without zip, those tables are borderless.
+  borders, and tables with the `table-full-width` class get a 6.25 in (9000
+  twip) column grid instead of pandoc's 5.5 in, keeping the proportions set by
+  their `<col width="N%">` elements. `docxtableborders.php` makes both changes
+  to the .docx after pandoc writes it. Without zip, those tables are borderless
+  and 5.5 in wide.
+* A graph `<embed>` with `data-docx-scale="S"` (more than 0, at most 1) is
+  still drawn at full size but shown at S times that size, so a graph can fit
+  its table column and keep readable labels. A new attribute on a graph
+  `<embed>` must not contain `width`, `height`, `style` or `alt` in its name:
+  `html2docx.php` looks for those anywhere in the tag.
 
 ## livepoll server
 This sets up a websocket server to enable the LivePoll feature in IMathAS.
